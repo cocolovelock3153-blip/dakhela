@@ -23,19 +23,25 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Generate Android project
-        run: |
-          python3 - <<'PYEOF'
-          import os
+      - name: Setup Gradle
+        uses: gradle/gradle-build-action@v3
 
-          files = {
-              "settings.gradle": "rootProject.name = 'dakhela'\ninclude ':app'\n",
-              "build.gradle": "plugins {\n    id 'com.android.application' version '8.2.2' apply false\n}\n",
-              "gradle.properties": "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n",
-              "gradle/wrapper/gradle-wrapper.properties": "distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.5-bin.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n",
-              "gradlew": "#!/usr/bin/env sh\nexec gradle \"$@\"\n",
-              "app/proguard-rules.pro": "-keep class com.dakhela.app.** { *; }\n",
-              "app/build.gradle": """plugins {
+      - name: Create Gradle Wrapper
+        run: gradle wrapper --gradle-version 8.5 --distribution-type bin
+
+      - name: Write Android project
+        run: |
+          mkdir -p app/src/main/java/com/dakhela/app
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
+
+          printf "rootProject.name = 'dakhela'\ninclude ':app'\n" > settings.gradle
+          printf "plugins {\n    id 'com.android.application' version '8.2.2' apply false\n}\n" > build.gradle
+          printf "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n" > gradle.properties
+          printf -- "-keep class com.dakhela.app.** { *; }\n" > app/proguard-rules.pro
+
+          cat <<EOF > app/build.gradle
+          plugins {
               id 'com.android.application'
           }
 
@@ -72,11 +78,36 @@ jobs:
               implementation 'androidx.webkit:webkit:1.9.0'
               implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
           }
-          """,
-              "app/src/main/res/values/strings.xml": "<resources>\n    <string name=\"app_name\">dakhela</string>\n</resources>\n",
-              "app/src/main/res/values/themes.xml": "<resources>\n    <style name=\"Theme.Dakhela\" parent=\"Theme.AppCompat.DayNight.NoActionBar\">\n        <item name=\"android:statusBarColor\">#0f172a</item>\n        <item name=\"android:navigationBarColor\">#0f172a</item>\n    </style>\n</resources>\n",
-              "app/src/main/res/xml/network_security_config.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<network-security-config>\n    <base-config cleartextTrafficPermitted=\"true\">\n        <trust-anchors>\n            <certificates src=\"system\" />\n        </trust-anchors>\n    </base-config>\n</network-security-config>\n",
-              "app/src/main/AndroidManifest.xml": """<?xml version="1.0" encoding="utf-8"?>
+          EOF
+
+          cat <<EOF > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">dakhela</string>
+          </resources>
+          EOF
+
+          cat <<EOF > app/src/main/res/values/themes.xml
+          <resources>
+              <style name="Theme.Dakhela" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="android:statusBarColor">#0f172a</item>
+                  <item name="android:navigationBarColor">#0f172a</item>
+              </style>
+          </resources>
+          EOF
+
+          cat <<EOF > app/src/main/res/xml/network_security_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <network-security-config>
+              <base-config cleartextTrafficPermitted="true">
+                  <trust-anchors>
+                      <certificates src="system" />
+                  </trust-anchors>
+              </base-config>
+          </network-security-config>
+          EOF
+
+          cat <<EOF > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
               <uses-permission android:name="android.permission.INTERNET" />
@@ -103,8 +134,10 @@ jobs:
 
               </application>
           </manifest>
-          """,
-              "app/src/main/java/com/dakhela/app/MainActivity.java": """package com.dakhela.app;
+          EOF
+
+          cat <<EOF > app/src/main/java/com/dakhela/app/MainActivity.java
+          package com.dakhela.app;
 
           import android.app.DownloadManager;
           import android.content.Intent;
@@ -260,18 +293,7 @@ jobs:
                   webView.loadUrl(TARGET_URL);
               }
           }
-          """
-          }
-
-          for path, content in files.items():
-              folder = os.path.dirname(path)
-              if folder:
-                  os.makedirs(folder, exist_ok=True)
-              with open(path, "w", encoding="utf-8") as f:
-                  f.write(content.lstrip("\n"))
-
-          os.chmod("gradlew", 0o755)
-          PYEOF
+          EOF
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug

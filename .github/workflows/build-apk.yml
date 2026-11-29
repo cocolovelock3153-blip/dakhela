@@ -1,43 +1,27 @@
 name: Build Android APK
 on:
   push:
-    branches:
-      - main
+    branches: [ main ]
   workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Setup Gradle
-        uses: gradle/gradle-build-action@v3
-      - name: Create Gradle Wrapper
-        run: gradle wrapper --gradle-version 8.5 --distribution-type bin
-      - name: Create Android files
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/gradle-build-action@v3
+      - name: Build APK
         run: |
-          mkdir -p app/src/main/java/com/dakhela/app app/src/main/res/values app/src/main/res/xml
-          printf "rootProject.name = 'dakhela'\ninclude ':app'\n" > settings.gradle
-          printf "plugins {\n  id 'com.android.application' version '8.2.2' apply false\n}\n" > build.gradle
-          printf "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n" > gradle.properties
-          printf "%s\n" "-keep class com.dakhela.app.** { *; }" > app/proguard-rules.pro
-          printf "%s\n" "plugins { id 'com.android.application' }" "android { namespace 'com.dakhela.app'; compileSdk 34; defaultConfig { applicationId \"com.dakhela.app\"; minSdk 24; targetSdk 34; versionCode 1; versionName \"1.0\" }; buildTypes { release { minifyEnabled false; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro' }; debug { minifyEnabled false } }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }" "dependencies { implementation 'androidx.appcompat:appcompat:1.6.1'; implementation 'androidx.webkit:webkit:1.9.0'; implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0' }" > app/build.gradle
-          printf "%s\n" "<resources>" "<string name=\"app_name\">dakhela</string>" "</resources>" > app/src/main/res/values/strings.xml
-          printf "%s\n" "<resources>" "<style name=\"Theme.Dakhela\" parent=\"Theme.AppCompat.DayNight.NoActionBar\">" "<item name=\"android:statusBarColor\">#0f172a</item>" "<item name=\"android:navigationBarColor\">#0f172a</item>" "</style>" "</resources>" > app/src/main/res/values/themes.xml
-          printf "%s\n" "<?xml version=\"1.0\" encoding=\"utf-8\"?>" "<network-security-config>" "<base-config cleartextTrafficPermitted=\"true\">" "<trust-anchors>" "<certificates src=\"system\" />" "</trust-anchors>" "</base-config>" "</network-security-config>" > app/src/main/res/xml/network_security_config.xml
-          printf "%s\n" "<?xml version=\"1.0\" encoding=\"utf-8\"?>" "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">" "<uses-permission android:name=\"android.permission.INTERNET\" />" "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />" "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\" android:maxSdkVersion=\"28\" />" "<application android:allowBackup=\"true\" android:label=\"@string/app_name\" android:networkSecurityConfig=\"@xml/network_security_config\" android:supportsRtl=\"true\" android:theme=\"@style/Theme.Dakhela\" android:usesCleartextTraffic=\"true\">" "<activity android:name=\".MainActivity\" android:configChanges=\"orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout\" android:exported=\"true\">" "<intent-filter>" "<action android:name=\"android.intent.action.MAIN\" />" "<category android:name=\"android.intent.category.LAUNCHER\" />" "</intent-filter>" "</activity>" "</application>" "</manifest>" > app/src/main/AndroidManifest.xml
-          printf "%s\n" "package com.dakhela.app;" "import android.app.DownloadManager; import android.content.Intent; import android.graphics.Bitmap; import android.net.Uri; import android.os.Bundle; import android.os.Environment; import android.view.View; import android.webkit.CookieManager; import android.webkit.DownloadListener; import android.webkit.URLUtil; import android.webkit.WebChromeClient; import android.webkit.WebSettings; import android.webkit.WebView; import android.webkit.WebViewClient; import android.widget.FrameLayout; import android.widget.ProgressBar; import android.widget.Toast; import androidx.activity.OnBackPressedCallback; import androidx.appcompat.app.AppCompatActivity; import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;" "public class MainActivity extends AppCompatActivity {" "private static final String TARGET_URL = \"https://amjadia.great-site.net\";" "private WebView webView; private ProgressBar progressBar; private SwipeRefreshLayout swipeRefreshLayout;" "@Override protected void onCreate(Bundle savedInstanceState) {" "super.onCreate(savedInstanceState);" "FrameLayout root = new FrameLayout(this);" "swipeRefreshLayout = new SwipeRefreshLayout(this);" "webView = new WebView(this);" "swipeRefreshLayout.addView(webView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));" "progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); progressBar.setMax(100); progressBar.setVisibility(View.GONE);" "root.addView(swipeRefreshLayout); root.addView(progressBar, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 8));" "setContentView(root);" "CookieManager.getInstance().setAcceptCookie(true); CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);" "WebSettings s = webView.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true); s.setLoadWithOverviewMode(true); s.setUseWideViewPort(true); s.setAllowFileAccess(true); s.setAllowContentAccess(true); s.setMediaPlaybackRequiresUserGesture(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);" "swipeRefreshLayout.setOnRefreshListener(() -> webView.reload());" "webView.setWebChromeClient(new WebChromeClient() { @Override public void onProgressChanged(WebView v, int p) { if (p < 100) { progressBar.setVisibility(View.VISIBLE); progressBar.setProgress(p); } else { progressBar.setVisibility(View.GONE); swipeRefreshLayout.setRefreshing(false); } } });" "webView.setWebViewClient(new WebViewClient() { @Override public void onPageStarted(WebView v, String u, Bitmap f) { progressBar.setVisibility(View.VISIBLE); } @Override public void onPageFinished(WebView v, String u) { progressBar.setVisibility(View.GONE); swipeRefreshLayout.setRefreshing(false); } @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { if (u == null) return false; if (u.startsWith(\"http://\") || u.startsWith(\"https://\")) return false; try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); } catch (Exception ignored) {} return true; } });" "webView.setDownloadListener((url, ua, cd, mime, len) -> { try { DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url)); req.setMimeType(mime); req.addRequestHeader(\"cookie\", CookieManager.getInstance().getCookie(url)); req.addRequestHeader(\"User-Agent\", ua); String fn = URLUtil.guessFileName(url, cd, mime); req.setTitle(fn); req.allowScanningByMediaScanner(); req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED); req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fn); DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE); if (dm != null) { dm.enqueue(req); Toast.makeText(getApplicationContext(), \"Downloading \" + fn, Toast.LENGTH_SHORT).show(); } } catch (Exception e) { Toast.makeText(getApplicationContext(), \"Download failed\", Toast.LENGTH_SHORT).show(); } });" "getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) { @Override public void handleOnBackPressed() { if (webView != null && webView.canGoBack()) { webView.goBack(); } else { setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); } } });" "webView.loadUrl(TARGET_URL);" "}" "}" > app/src/main/java/com/dakhela/app/MainActivity.java
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+          if [ ! -f ./gradlew ]; then
+            gradle wrapper --gradle-version 8.5 --distribution-type bin
+          fi
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
           name: dakhela-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
